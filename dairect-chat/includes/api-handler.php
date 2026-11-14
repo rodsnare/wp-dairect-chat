@@ -271,7 +271,9 @@ class Dairect_Gemini_Service {
         $args = array(
             'timeout' => max( 1, $this->timeout_ms / 1000 ),
             'headers' => array(
-                'Content-Type' => 'application/json',
+                'Content-Type'   => 'application/json',
+                // Key goes in a header, never the URL, so it can't leak via error data or logs.
+                'x-goog-api-key' => $this->api_key,
             ),
             'body'    => wp_json_encode( $body ),
         );
@@ -286,10 +288,9 @@ class Dairect_Gemini_Service {
 
         foreach ( $api_versions as $version ) {
             $endpoint = sprintf(
-                'https://generativelanguage.googleapis.com/%s/%s:generateContent?key=%s',
+                'https://generativelanguage.googleapis.com/%s/%s:generateContent',
                 $version,
-                $this->model,
-                rawurlencode( $this->api_key )
+                $this->model
             );
 
             $request_body = $body;
@@ -351,9 +352,12 @@ class Dairect_Gemini_Service {
                 'is_complete' => 0,
             ) );
 
+            $error_json    = json_decode( $raw_body, true );
+            $google_reason = isset( $error_json['error']['message'] ) ? (string) $error_json['error']['message'] : '';
+
             return new WP_Error(
                 'dairect_gemini_http_error',
-                'Gemini API error',
+                'Gemini API error ' . $status_code . ( $google_reason !== '' ? ': ' . $google_reason : '' ),
                 array(
                     'status'   => $status_code,
                     'body'     => $raw_body,
@@ -439,6 +443,25 @@ class Dairect_Gemini_Service {
 }
 
 /**
+ * Strip upstream error details for anyone who isn't a site admin.
+ * Visitors get a generic message; admins keep the full WP_Error for debugging.
+ */
+function dairect_public_error( WP_Error $error ) {
+    if ( current_user_can( 'manage_options' ) ) {
+        return $error;
+    }
+
+    $data   = $error->get_error_data();
+    $status = ( is_array( $data ) && isset( $data['status'] ) ) ? (int) $data['status'] : 500;
+
+    return new WP_Error(
+        $error->get_error_code(),
+        __( 'The assistant is unavailable right now. Please try again later.', 'dairect-chat' ),
+        array( 'status' => $status )
+    );
+}
+
+/**
  * REST callbacks.
  */
 function dairect_rest_health( WP_REST_Request $request ) {
@@ -469,7 +492,7 @@ function dairect_handle_chat_rest( WP_REST_Request $request ) {
     $result  = $service->send_prompt( $prompt, $session_id, $turn_id );
 
     if ( is_wp_error( $result ) ) {
-        return $result;
+        return dairect_public_error( $result );
     }
 
     return new WP_REST_Response(
@@ -555,6 +578,7 @@ function dairect_ajax_bridge_to_rest() {
         $result  = $service->send_prompt( $prompt, $session_id, $turn_id );
 
         if ( is_wp_error( $result ) ) {
+            $result   = dairect_public_error( $result );
             $response = array(
                 'success' => false,
                 'message' => $result->get_error_message(),

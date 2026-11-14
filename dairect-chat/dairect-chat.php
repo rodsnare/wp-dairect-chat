@@ -3,7 +3,7 @@
 Plugin Name: dAIrect Chat
 Plugin URI: https://github.com/rodsnare/wp-dairect-chat
 Description: A lightweight Gemini-powered chat widget for WordPress with multi-turn conversation support.
-Version: 2.0.31
+Version: 2.0.32
 Author: Rod Snare
 Author URI: https://github.com/rodsnare
 License: GPLv2 or later
@@ -38,9 +38,9 @@ register_deactivation_hook( __FILE__, function () {
 if (!defined('DAIRECT_CHAT_VERSION')) {
     if (function_exists('get_file_data')) {
         $hdr = get_file_data(__FILE__, ['Version' => 'Version']);
-        define('DAIRECT_CHAT_VERSION', !empty($hdr['Version']) ? $hdr['Version'] : '2.0.1');
+        define('DAIRECT_CHAT_VERSION', !empty($hdr['Version']) ? $hdr['Version'] : '2.0.32');
     } else {
-        define('DAIRECT_CHAT_VERSION', '2.0.31');
+        define('DAIRECT_CHAT_VERSION', '2.0.32');
     }
 }
 

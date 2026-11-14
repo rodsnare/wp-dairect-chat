@@ -3,7 +3,7 @@ Contributors: rsnare
 Tags: ai, chatbot, gemini, widget, llm  
 Requires at least: 6.0  
 Tested up to: 7.0  
-Stable tag: 2.0.31  
+Stable tag: 2.0.32  
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,11 @@ Not yet, but future versions will support multiple providers.
 2. Front-end widget with configurable behavior and voice button
 
 == Changelog ==
+= 2.0.32 =
+* Security: the Gemini API key is now sent in the x-goog-api-key header instead of the request URL, so it can no longer appear in error responses
+* Security: visitors see a generic message when Gemini returns an error; full error details (status, Google's reason) are shown to site admins only
+* Fix: the admin tester and widget now show the actual Gemini error reason (e.g. billing / quota) instead of raw JSON
+
 = 2.0.31 =
 * Security: the Phoenix connection test no longer writes to the PHP error log unless WP_DEBUG is on, and the Phoenix API key is removed from everything it logs or shows in the test results
 

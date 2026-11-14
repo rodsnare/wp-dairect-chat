@@ -1,0 +1,35 @@
+# Ignore OS files
+.DS_Store
+Thumbs.db
+
+# Ignore archives
+*.zip
+
+#Ignore notes
+*.txt
+
+# Ignore editor folders
+.vscode/
+.idea/
+*.log
+npm-debug.log*
+
+# Ignore temporary system files
+*.bak
+*.tmp
+
+# Ignore files that contain API keys (Gemini / Phoenix) — never commit
+docs/install-cheatsheet.md
+docs/test_Phoenix.py
+docs/send_php_payload.py
+docs/decode_test.py
+docs/test_phoenix_curl.php
+
+# Local secrets / machine-specific config (never commit)
+.env
+.env.*
+*.local.md
+.claude/settings.local.json
+
+# readme.txt is the WP plugin readme — always track it despite *.txt above
+!dairect-chat/readme.txt

@@ -71,9 +71,10 @@
         function errText(data, fallback) {
             if (!data) return fallback;
             if (typeof data === 'string') return data;
+            if (typeof data.message === 'string' && data.message) return data.message;
             if (data.error && data.error.message) return data.error.message;
             if (typeof data.data === 'string') return data.data;
-            try { return JSON.stringify(data); } catch (e) { return fallback; }
+            return fallback;
         }
 
         async function sendMessage() {
