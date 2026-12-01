@@ -3,7 +3,7 @@ Contributors: rsnare
 Tags: ai, chatbot, gemini, widget, llm  
 Requires at least: 6.0  
 Tested up to: 7.0  
-Stable tag: 2.0.32  
+Stable tag: 2.1.0  
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -48,6 +48,17 @@ Not yet, but future versions will support multiple providers.
 2. Front-end widget with configurable behavior and voice button
 
 == Changelog ==
+= 2.1.0 =
+* New: chat replies show bold text, bullet lists and numbered lists. Replies are built from plain page elements, so model output can never inject HTML or script
+* Tracing now goes to Arize AX. Set DAIRECT_ARIZE_SPACE_ID and DAIRECT_ARIZE_API_KEY in wp-config.php (or environment variables), then turn on tracing under "Tracing: Arize AX". Your tracing on/off choice and project name carry over
+* Removed: Phoenix tracing (Phoenix Cloud has been discontinued). Sites that traced to Phoenix need the Arize AX credentials above to keep sending traces; DAIRECT_PHOENIX_API_KEY and the Phoenix collector endpoint are no longer used
+* New: traces carry deployment.environment (from the WordPress environment type) and user.is_staff = true for logged-in editors (no user identity is sent); a Clear click sends a session-cleared span with no message text
+* Traces now send the bare model name (for example gemini-2.5-flash, without "models/")
+* Trace sends no longer hold up the chat reply or the Clear button on PHP-FPM hosts
+* New: traces include Gemini token counts as numbers (llm.token_count.prompt, .completion, .total) and llm.provider = google
+* New: failed Gemini calls (API errors, non-JSON responses, network errors, timeouts) are traced as error spans with the error type and HTTP code only — no prompt, reply or error text; network errors and timeouts are now also written to the trace table
+* The Send Test Trace button sends one test span to Arize AX and shows the HTTP result
+
 = 2.0.32 =
 * Security: the Gemini API key is now sent in the x-goog-api-key header instead of the request URL, so it can no longer appear in error responses
 * Security: visitors see a generic message when Gemini returns an error; full error details (status, Google's reason) are shown to site admins only

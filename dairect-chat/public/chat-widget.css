@@ -290,3 +290,11 @@ input#chat-input {
   82%  { transform: translateY(-14px) scale(1.03); }
   100% { transform: translateY(0)     scale(1);    }
 }
+
+/* Reply formatting: paragraphs, bold, lists */
+.chat-ai p { margin: 0 0 0.6em; }
+.chat-ai p:last-child { margin-bottom: 0; }
+.chat-ai ul, .chat-ai ol { margin: 0.3em 0 0.6em; padding-left: 1.4em; }
+.chat-ai ul:last-child, .chat-ai ol:last-child { margin-bottom: 0; }
+.chat-ai li { margin: 0.2em 0; }
+.chat-ai strong { font-weight: 700; }

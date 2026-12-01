@@ -24,6 +24,63 @@
     }
 
     /**
+     * Render a reply's light Markdown (**bold**, bullet and numbered lists, paragraphs) into el.
+     * Built only from elements and text nodes: reply text never goes through innerHTML.
+     * Anything else (headings, links, single * italics, unclosed **) shows as typed.
+     */
+    function appendInline(el, text) {
+        // Bold needs non-space text right inside the markers, so "a ** b ** c" stays as typed.
+        String(text).split(/(\*\*[^*\s](?:[^*\n]*[^*\s])?\*\*)/).forEach(function (part) {
+            if (/^\*\*[^*\s](?:[^*\n]*[^*\s])?\*\*$/.test(part)) {
+                var b = document.createElement('strong');
+                b.textContent = part.slice(2, -2);
+                el.appendChild(b);
+            } else if (part) {
+                el.appendChild(document.createTextNode(part));
+            }
+        });
+    }
+
+    function renderReply(el, text) {
+        var lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+        var para = null, list = null, listType = '';
+
+        function endPara() { para = null; }
+        function endList() { list = null; listType = ''; }
+
+        lines.forEach(function (line) {
+            var bullet = /^\s*[*+-]\s+(.*)$/.exec(line);
+            var numbered = bullet ? null : /^\s*(\d+)[.)]\s+(.*)$/.exec(line);
+            if (bullet || numbered) {
+                var type = bullet ? 'ul' : 'ol';
+                endPara();
+                if (!list || listType !== type) {
+                    list = document.createElement(type);
+                    listType = type;
+                    if (numbered && parseInt(numbered[1], 10) > 1) list.start = parseInt(numbered[1], 10);
+                    el.appendChild(list);
+                }
+                var li = document.createElement('li');
+                appendInline(li, bullet ? bullet[1] : numbered[2]);
+                list.appendChild(li);
+            } else if (!line.trim()) {
+                endPara();
+                endList();
+            } else {
+                endList();
+                if (para) {
+                    para.appendChild(document.createElement('br'));
+                } else {
+                    para = document.createElement('p');
+                    el.appendChild(para);
+                }
+                appendInline(para, line);
+            }
+        });
+        if (!el.firstChild) el.appendChild(document.createTextNode(String(text)));
+    }
+
+    /**
      * Wire up a chat widget instance.
      * ids: { messages, input, send, clear, mic }
      * sessionKey: localStorage key for this instance's session.
@@ -44,6 +101,14 @@
             var msg = document.createElement('div');
             msg.className = cls;
             msg.textContent = text;
+            chatBox.appendChild(msg);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function appendAiMessage(text, cls) {
+            var msg = document.createElement('div');
+            msg.className = cls;
+            renderReply(msg, text);
             chatBox.appendChild(msg);
             chatBox.scrollTop = chatBox.scrollHeight;
         }
@@ -113,7 +178,8 @@
 
                 if (res.ok && data && data.success) {
                     var reply = data.message || (data.data && data.data.reply) || '';
-                    appendMessage(reply || 'No response received', 'chat-ai');
+                    if (reply) appendAiMessage(reply, 'chat-ai');
+                    else appendMessage('No response received', 'chat-ai');
                 } else {
                     appendMessage('Error: ' + errText(data, 'No response from server'), 'chat-ai');
                 }
@@ -143,14 +209,13 @@
                 params.set('action', 'dairect_chat_clear');
                 params.set('nonce', DairectChatAjax.nonce);
                 params.set('session_id', oldSessionId);
-                try {
-                    await fetch(DairectChatAjax.ajax_url, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                        body: params.toString()
-                    });
-                } catch (e) {}
+                // Show the fresh chat right away; the server-side clear (and its trace) runs in the background.
                 showGreeting();
+                fetch(DairectChatAjax.ajax_url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: params.toString()
+                }).catch(function () {});
             });
         }
 

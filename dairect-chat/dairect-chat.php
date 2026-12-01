@@ -3,7 +3,7 @@
 Plugin Name: dAIrect Chat
 Plugin URI: https://github.com/rodsnare/wp-dairect-chat
 Description: A lightweight Gemini-powered chat widget for WordPress with multi-turn conversation support.
-Version: 2.0.32
+Version: 2.1.0
 Author: Rod Snare
 Author URI: https://github.com/rodsnare
 License: GPLv2 or later
@@ -38,9 +38,9 @@ register_deactivation_hook( __FILE__, function () {
 if (!defined('DAIRECT_CHAT_VERSION')) {
     if (function_exists('get_file_data')) {
         $hdr = get_file_data(__FILE__, ['Version' => 'Version']);
-        define('DAIRECT_CHAT_VERSION', !empty($hdr['Version']) ? $hdr['Version'] : '2.0.32');
+        define('DAIRECT_CHAT_VERSION', !empty($hdr['Version']) ? $hdr['Version'] : '2.1.0');
     } else {
-        define('DAIRECT_CHAT_VERSION', '2.0.32');
+        define('DAIRECT_CHAT_VERSION', '2.1.0');
     }
 }
 
@@ -76,7 +76,7 @@ if (file_exists($getter)) {
 if ( is_admin() ) {
     require_once $includes_dir . 'admin-core-settings.php';
     require_once $includes_dir . 'admin-tracing-settings.php';
-    require_once $includes_dir . 'admin-phoenix-settings.php';
+    require_once $includes_dir . 'admin-trace-settings.php';
     require_once $admin_dir    . 'settings-page.php';
 }
 
@@ -89,10 +89,10 @@ if (file_exists($tracing)) {
     require_once $tracing;
 }
 
-// Phoenix observability (optional, best-effort)
-$phoenix = $includes_dir . 'phoenix-observer.php';
-if (file_exists($phoenix)) {
-    require_once $phoenix;
+// Arize AX tracing (optional, best-effort)
+$trace_observer = $includes_dir . 'trace-observer.php';
+if (file_exists($trace_observer)) {
+    require_once $trace_observer;
 }
 
 // ================================================

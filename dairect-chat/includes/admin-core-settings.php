@@ -426,14 +426,13 @@ function dairect_chat_sanitize_core_settings( $incoming ) {
         $out['trace_retention_days'] = in_array( $days, array( 2, 7, 15, 30 ), true ) ? (string) $days : '7';
     }
 
-    // Phoenix observability fields
+    // Arize AX tracing fields (keys keep their 2.0.x names so existing sites keep their settings)
     $out['phoenix_enabled'] = ! empty( $out['phoenix_enabled'] ) ? '1' : '0';
     if ( isset( $out['phoenix_project_name'] ) ) {
         $out['phoenix_project_name'] = sanitize_text_field( wp_unslash( $out['phoenix_project_name'] ) );
     }
-    if ( isset( $out['phoenix_collector_endpoint'] ) ) {
-        $out['phoenix_collector_endpoint'] = esc_url_raw( wp_unslash( $out['phoenix_collector_endpoint'] ) );
-    }
+    // Phoenix support was removed in 2.1.0: drop its leftover settings on the next save.
+    unset( $out['phoenix_collector_endpoint'], $out['trace_destination'] );
 
     // Widget display fields
     $out['floating_mode_enabled'] = ! empty( $out['floating_mode_enabled'] ) ? '1' : '0';

@@ -312,7 +312,22 @@ class Dairect_Gemini_Service {
             $response = wp_remote_post( $endpoint, $version_args );
 
             if ( is_wp_error( $response ) ) {
-                dairect_debug_log( 'Gemini network error: ' . $response->get_error_message() );
+                $net_msg    = $response->get_error_message();
+                $error_type = ( stripos( $net_msg, 'timed out' ) !== false || stripos( $net_msg, 'cURL error 28' ) !== false )
+                    ? 'timeout'
+                    : 'network_error';
+                dairect_debug_log( 'Gemini ' . $error_type . ': ' . $net_msg );
+
+                dairect_tracing_log( array(
+                    'session_id'  => $session_id,
+                    'turn_id'     => $turn_id,
+                    'prompt'      => $prompt,
+                    'error'       => $error_type . ': ' . $net_msg,
+                    'model_name'  => $this->model,
+                    'is_complete' => 0,
+                ) );
+                $this->trace_failure( $session_id, $error_type, 0, $start_time );
+
                 return new WP_Error(
                     'dairect_gemini_http_error',
                     'Gemini HTTP error',
@@ -351,6 +366,7 @@ class Dairect_Gemini_Service {
                 'model_name' => $this->model,
                 'is_complete' => 0,
             ) );
+            $this->trace_failure( $session_id, 'gemini_http_error', (int) $status_code, $start_time );
 
             $error_json    = json_decode( $raw_body, true );
             $google_reason = isset( $error_json['error']['message'] ) ? (string) $error_json['error']['message'] : '';
@@ -376,6 +392,7 @@ class Dairect_Gemini_Service {
                 'model_name'  => $this->model,
                 'is_complete' => 0,
             ) );
+            $this->trace_failure( $session_id, 'invalid_json', (int) $status_code, $start_time );
 
             return new WP_Error(
                 'dairect_gemini_invalid_json',
@@ -400,9 +417,10 @@ class Dairect_Gemini_Service {
         }
 
         // Extract token usage if available
-        $token_usage = isset( $decoded['usageMetadata']['totalTokenCount'] )
-            ? intval( $decoded['usageMetadata']['totalTokenCount'] )
-            : null;
+        $usage             = ( isset( $decoded['usageMetadata'] ) && is_array( $decoded['usageMetadata'] ) ) ? $decoded['usageMetadata'] : array();
+        $prompt_tokens     = isset( $usage['promptTokenCount'] )     ? intval( $usage['promptTokenCount'] )     : null;
+        $completion_tokens = isset( $usage['candidatesTokenCount'] ) ? intval( $usage['candidatesTokenCount'] ) : null;
+        $token_usage       = isset( $usage['totalTokenCount'] )      ? intval( $usage['totalTokenCount'] )      : null;
 
         // Store conversation turn in transient for history
         if ( ! empty( $session_id ) ) {
@@ -422,16 +440,18 @@ class Dairect_Gemini_Service {
             'is_complete' => 1,
         ) );
 
-        // Send to Phoenix Cloud (fire-and-forget, never blocks chat)
-        if ( function_exists( 'dairect_phoenix_send' ) ) {
-            dairect_phoenix_send( array(
-                'session_id'  => $session_id,
-                'prompt'      => $prompt,
-                'response'    => $reply_text,
-                'model_name'  => $this->model,
-                'token_usage' => $token_usage,
-                'start_time'  => $start_time,
-                'end_time'    => $end_time,
+        // Send to Arize AX (fire-and-forget, never blocks chat)
+        if ( function_exists( 'dairect_trace_send' ) ) {
+            dairect_trace_send( array(
+                'session_id'        => $session_id,
+                'prompt'            => $prompt,
+                'response'          => $reply_text,
+                'model_name'        => $this->model,
+                'prompt_tokens'     => $prompt_tokens,
+                'completion_tokens' => $completion_tokens,
+                'total_tokens'      => $token_usage,
+                'start_time'        => $start_time,
+                'end_time'          => $end_time,
             ) );
         }
 
@@ -439,6 +459,24 @@ class Dairect_Gemini_Service {
             'reply' => $reply_text,
             'raw'   => $decoded,
         );
+    }
+
+    /**
+     * Send an error span for a failed Gemini call: error type and HTTP code only,
+     * never the prompt, the reply or the error message text.
+     */
+    private function trace_failure( $session_id, $error_type, $http_status, $start_time ) {
+        if ( ! function_exists( 'dairect_trace_send' ) ) {
+            return;
+        }
+        dairect_trace_send( array(
+            'session_id'  => $session_id,
+            'model_name'  => $this->model,
+            'error_type'  => (string) $error_type,
+            'http_status' => (int) $http_status,
+            'start_time'  => $start_time,
+            'end_time'    => microtime( true ),
+        ) );
     }
 }
 
@@ -649,6 +687,9 @@ function dairect_ajax_clear_chat() {
             'response'    => '',
             'is_complete' => 1,
         ) );
+    }
+    if ( $session_id !== '' && function_exists( 'dairect_trace_session_cleared' ) ) {
+        dairect_trace_session_cleared( $session_id );
     }
     ob_end_clean();
     wp_send_json( array( 'success' => true ) );
